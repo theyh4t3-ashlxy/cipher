@@ -28,7 +28,7 @@ ENGINE_MAP = {
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="keygen",
-        description="vaultforge cli // generate passwords, tokens, and cryptographic keys without gui bloat",
+        description="cipher cli // generate passwords, tokens, and cryptographic keys",
     )
     parser.add_argument("--gui", action="store_true", help="force launch libadwaita gui")
     parser.add_argument("-t", "--type", default="password", choices=list(ENGINE_MAP.keys()), help="generation engine type")
@@ -36,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-n", "--count", type=int, default=1, help="number of keys to generate")
     parser.add_argument("-w", "--words", type=int, default=4, help="word count for passphrase")
     parser.add_argument("-s", "--sep", default="-", help="separator for passphrase or block keys")
-    parser.add_argument("-m", "--mask", default="AAAA-####-@@@@", help="mask template for regex nightmare")
+    parser.add_argument("-m", "--mask", default="AAAA-####-@@@@", help="pattern template mask")
     parser.add_argument("--no-upper", action="store_true", help="exclude uppercase in password")
     parser.add_argument("--no-lower", action="store_true", help="exclude lowercase in password")
     parser.add_argument("--no-digits", action="store_true", help="exclude digits in password")

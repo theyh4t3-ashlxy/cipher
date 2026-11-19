@@ -333,7 +333,7 @@ class VaultForgeUI(Adw.Application):
         g_engine.add(self.row_engine)
         page.add(g_engine)
 
-        g_dynamic = Adw.PreferencesGroup(title="knobs &amp; dials")
+        g_dynamic = Adw.PreferencesGroup(title="engine parameters")
         self.gen_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.gen_stack.set_vhomogeneous(False)
         self._build_engine_pages()
@@ -663,7 +663,7 @@ class VaultForgeUI(Adw.Application):
         search_box.append(self.vault_tag_filter)
         grp_search.add(search_box)
 
-        row_backup = Adw.ActionRow(title="stash backup &amp; restore")
+        row_backup = Adw.ActionRow(title="backup and restore")
         btn_export = Gtk.Button(label="export json", icon_name="document-save-symbolic", css_classes=["pill"], valign=Gtk.Align.CENTER)
         btn_export.connect("clicked", self._on_export_stash)
         btn_import = Gtk.Button(label="import json", icon_name="document-open-symbolic", css_classes=["pill"], valign=Gtk.Align.CENTER)
@@ -925,7 +925,7 @@ class VaultForgeUI(Adw.Application):
     def _tab_settings(self) -> Gtk.Widget:
         page = Adw.PreferencesPage()
 
-        g_sec = Adw.PreferencesGroup(title="security & storage")
+        g_sec = Adw.PreferencesGroup(title="security and storage")
         row_al = Adw.ActionRow(title="auto-lock timeout", subtitle="inactivity duration before locking the vault (minutes)")
         self.spin_auto_lock = Gtk.SpinButton.new_with_range(1, 60, 1)
         self.spin_auto_lock.set_value(self.vault.DEFAULTS["auto_lock_mins"])

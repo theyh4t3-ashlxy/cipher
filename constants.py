@@ -1,12 +1,15 @@
 import os
 import logging
 import string
-import gi
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-from gi.repository import GLib
+try:
+    from gi.repository import GLib
+    DATA_DIR = GLib.get_user_data_dir()
+    CONF_DIR = GLib.get_user_config_dir()
+except Exception:
+    DATA_DIR = os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
+    CONF_DIR = os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
 
-APP_NAME = "vaultforge // unhinged"
+APP_NAME = "cipher"
 APP_VERSION = "5.0"
 
 ALPHA_B24 = "BCDFGHJKMPQRTVWXY2346789"
@@ -30,26 +33,24 @@ WORDLIST = (
     "vulcan", "warp", "weapon", "wraith", "xenon", "zenith", "zero", "zombie"
 )
 
-DATA_DIR      = GLib.get_user_data_dir()
-CONF_DIR      = GLib.get_user_config_dir()
 LOG_FILE      = os.path.join(DATA_DIR, "vaultforge.log")
-CONFIG_PATH   = os.path.join(CONF_DIR, "vaultforge_settings.enc")
+CONFIG_PATH   = os.path.join(CONF_DIR, "vaultforge_settings.json")
 DEFAULT_VAULT = os.path.join(DATA_DIR, "vaultforge_db.dat")
 
 logging.basicConfig(filename=LOG_FILE, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 ENGINES = [
-    "pure keyboard mash",
-    "word salad",
-    "smooth brain numbers",
-    "skid network shit",
-    "soulless hex tokens",
-    "custom regex nightmare",
-    "weird blocky keys",
-    "bill gates tax (modern)",
-    "bill gates tax (boomer)",
-    "ancient boomer tax",
-    "unhinged emoji soup",
+    "password",
+    "passphrase",
+    "pin / passcode",
+    "network credentials",
+    "uuid / api tokens",
+    "custom mask",
+    "block key",
+    "modern product key",
+    "classic product key",
+    "legacy mod7 key",
+    "emoji sequence",
 ]
 
 PALETTES = [
@@ -60,22 +61,22 @@ PALETTES = [
     ("dracula violet", "#bd93f9"),
     ("nord ice", "#88c0d0"),
     ("monokai gold", "#e6db74"),
-    ("toxic acid", "#a6e22e"),
-    ("blood moon", "#ff3333"),
-    ("monochrome hacker", "#d4d4d4"),
+    ("emerald lime", "#a6e22e"),
+    ("crimson red", "#ff3333"),
+    ("monochrome", "#d4d4d4"),
 ]
 
 TYPE_FILTERS = [
-    "all the garbage",
+    "all",
     "favorites ⭐",
     "passwords",
     "passphrases",
-    "pins &amp; passcodes",
-    "stolen licenses",
+    "pins & passcodes",
+    "product keys",
     "api tokens",
     "network configs",
     "custom blocks",
-    "masked shit",
+    "masked keys",
 ]
 
 def get_css(accent, glow, font, radius):

@@ -188,12 +188,12 @@ class VaultForgeUI(Adw.Application):
                 items.append(res)
         self._batch_results = items
         self.bulk_buffer.set_text("\n".join(items))
-        self._toast(f"hoarded {len(items)} keys.")
+        self._toast(f"generated {len(items)} items.")
 
     def _on_copy_batch(self, _btn) -> None:
         txt = "\n".join(self._batch_results)
         if not txt:
-            return self._toast("generate some batch shit first.")
+            return self._toast("generate batch items first.")
         self._copy_val(txt)
 
     def _on_rgb_toggled(self, sw, state):
@@ -262,7 +262,7 @@ class VaultForgeUI(Adw.Application):
             timeout_sec = self.vault.state.get("auto_lock_mins", 3) * 60
             if time.time() - self._last_activity > timeout_sec:
                 self._action_lock(None)
-                self._toast("you were afk so i locked it. yw.")
+                self._toast("vault locked due to inactivity.")
         return True
 
     def _on_shutdown(self, *_) -> bool:
@@ -320,8 +320,8 @@ class VaultForgeUI(Adw.Application):
         self.out_grp.add(out_box)
         page.add(self.out_grp)
 
-        g_engine = Adw.PreferencesGroup(title="choose your poison")
-        self.row_engine = Adw.ComboRow(title="chaos engine", model=Gtk.StringList.new(ENGINES))
+        g_engine = Adw.PreferencesGroup(title="generator engine")
+        self.row_engine = Adw.ComboRow(title="engine type", model=Gtk.StringList.new(ENGINES))
 
         def _on_engine_change(combo, _):
             idx = combo.get_selected()
@@ -566,9 +566,6 @@ class VaultForgeUI(Adw.Application):
         self.entropy_lbl.add_css_class(color_class)
         self.crack_lbl.set_label(f"crack time: {estimate_crack_time(entropy)}")
 
-        if score <= 1 and self.vault and self.vault.state.get("toxic_mode", False) and animate:
-            self._toast(random.choice(["are you actually going to use this trash?", "wow. very secure.", "my grandma makes better passwords."]))
-
         if animate and self.vault and self.vault.state.get("animations", True) and not result.startswith("ERR"):
             self.is_animating = True
             self.btn_gen.set_sensitive(False)
@@ -602,11 +599,11 @@ class VaultForgeUI(Adw.Application):
     def _on_save(self, _btn) -> None:
         val = self.lbl_output.get_label()
         if val.startswith("ERR") or val == "...":
-            return self._toast("generate some shit first, idiot.")
+            return self._toast("generate a value first.")
 
         if not self.vault.is_unlocked:
             self.app_stack.set_visible_child_name("vault")
-            return self._toast("unlock the stash first.")
+            return self._toast("unlock the vault first.")
 
         lbl = self.entry_label.get_text().strip() or f"{self._current_type} ({time.strftime('%H:%M:%S')})"
         tag = self.entry_tag.get_text().strip()
@@ -614,7 +611,7 @@ class VaultForgeUI(Adw.Application):
         self._refresh_vault_list()
         self.entry_label.set_text("")
         self.entry_tag.set_text("")
-        self._toast("shoved into the vault.")
+        self._toast("saved to vault.")
 
     def _tab_vault(self) -> Gtk.Widget:
         self.vault_tab_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -718,7 +715,7 @@ class VaultForgeUI(Adw.Application):
             self._last_activity = time.time()
             if not self._auto_lock_tmr:
                 self._auto_lock_tmr = GLib.timeout_add_seconds(AUTO_LOCK_POLL_SECONDS, self._check_auto_lock)
-            self._toast("we are in.")
+            self._toast("vault unlocked.")
         else:
             self.vault_unlock_entry.set_text("")
             self.vault_unlock_entry.add_css_class("error")
@@ -726,11 +723,10 @@ class VaultForgeUI(Adw.Application):
                 self.bad_auth_count += 1
                 if self.bad_auth_count >= 3:
                     self._action_nuke(None)
-                    self._toast("3 strikes. VAULT NUKED. goodbye.")
+                    self._toast("maximum failed attempts reached. vault erased.")
                     self.bad_auth_count = 0
                     return False
-            toxic_msg = random.choice(["wrong password bozo.", "do you even remember it?", "typing is hard, huh?", "skill issue."])
-            self._toast(toxic_msg if self.vault.state.get("toxic_mode", False) else "wrong password bozo.")
+            self._toast("incorrect master password.")
             GLib.timeout_add(1000, lambda: self.vault_unlock_entry.remove_css_class("error") or False)
         return False
 
@@ -749,12 +745,12 @@ class VaultForgeUI(Adw.Application):
         if type_choice == "favorites ⭐": type_match = bool(is_fav)
         elif type_choice == "passwords": type_match = item_type == "Password"
         elif type_choice == "passphrases": type_match = item_type == "Passphrase"
-        elif type_choice == "pins &amp; passcodes": type_match = item_type in ("PIN", "Passcode")
-        elif type_choice == "stolen licenses": type_match = "Win" in item_type or "License" in item_type
+        elif type_choice == "pins & passcodes": type_match = item_type in ("PIN", "Passcode")
+        elif type_choice == "product keys": type_match = "Win" in item_type or "License" in item_type
         elif type_choice == "api tokens": type_match = "Token" in item_type or "UUID" in item_type or "Secret" in item_type or "Key" in item_type
         elif type_choice == "network configs": type_match = item_type in ("Hardware", "Network", "Hardware MAC", "IPv6 ULA", "WPA PSK", "WireGuard Secret")
         elif type_choice == "custom blocks": type_match = "Custom" in item_type
-        elif type_choice == "masked shit": type_match = "Masked" in item_type
+        elif type_choice == "masked keys": type_match = "Masked" in item_type
 
         title_ok = not q or q in (c.get_title() or "").lower() or q in getattr(c, "_val", "").lower()
         tag_ok = not t or t in getattr(c, "_tag", "").lower()
@@ -856,17 +852,17 @@ class VaultForgeUI(Adw.Application):
 
     def _on_export_stash(self, _btn) -> None:
         if not self.vault or not self.vault.is_unlocked:
-            return self._toast("unlock the stash first.")
+            return self._toast("unlock the vault first.")
         exported = self.vault.export_vault_json()
         if cb := Gdk.Display.get_default().get_clipboard():
-            cb.set_text(exported)
+            cb.set(exported)
         self._toast(f"exported {len(self.vault.records)} records to clipboard.")
 
     def _on_import_stash(self, _btn) -> None:
         if not self.vault or not self.vault.is_unlocked:
-            return self._toast("unlock the stash first.")
+            return self._toast("unlock the vault first.")
 
-        dialog = Adw.AlertDialog.new("import stash records", "paste json records array below")
+        dialog = Adw.AlertDialog.new("import records", "paste json records array below")
         dialog.add_response("cancel", "cancel")
         dialog.add_response("import", "import")
         dialog.set_response_appearance("import", Adw.ResponseAppearance.SUGGESTED)
@@ -887,7 +883,7 @@ class VaultForgeUI(Adw.Application):
                     count = self.vault.import_vault_json(raw)
                     if count > 0:
                         self._refresh_vault_list()
-                        self._toast(f"imported {count} records into stash.")
+                        self._toast(f"imported {count} records into vault.")
                     else:
                         self._toast("failed to parse json.")
 
@@ -896,9 +892,9 @@ class VaultForgeUI(Adw.Application):
 
 
     def _on_clear_stash(self, _btn) -> None:
-        dialog = Adw.AlertDialog.new("clear the stash?", "this will delete all records. are you sure?")
+        dialog = Adw.AlertDialog.new("clear all records?", "this will delete all saved vault items.")
         dialog.add_response("cancel", "cancel")
-        dialog.add_response("clear", "nuke it")
+        dialog.add_response("clear", "clear all")
         dialog.set_response_appearance("clear", Adw.ResponseAppearance.DESTRUCTIVE)
 
         def _on_resp(d, resp):
@@ -906,7 +902,7 @@ class VaultForgeUI(Adw.Application):
                 for item in list(self.vault.records):
                     self.vault.delete_record(item["id"])
                 self._refresh_vault_list()
-                self._toast("stash cleared. all gone.")
+                self._toast("vault records cleared.")
 
         dialog.connect("response", _on_resp)
         dialog.present(self.win)
@@ -916,24 +912,21 @@ class VaultForgeUI(Adw.Application):
         self.vault_list.remove(rw)
         if not self.vault.records:
             self.vault_view_stack.set_visible_child_name("empty")
-        self._toast("deleted. it is gone.")
+        self._toast("record deleted.")
 
     def _copy_val(self, txt: str) -> None:
         if cb := Gdk.Display.get_default().get_clipboard():
-            cb.set_text(txt)
+            cb.set(txt)
             ttl = self.vault.state.get("clipboard_ttl", 0)
             if ttl > 0:
-                GLib.timeout_add_seconds(ttl, lambda: Gdk.Display.get_default().get_clipboard().set_text("") or False)
-            if self.vault.state.get("toxic_mode", False):
-                self._toast(random.choice(["yoinked. try not to paste it in general chat.", "copied. you're gonna lose it anyway.", "stolen. hope nobody is looking.", "clipboard tainted."]) + (f" (nuking in {ttl}s)" if ttl else ""))
-            else:
-                self._toast(f"yoinked to clipboard." + (f" (self-destructs in {ttl}s)" if ttl else ""))
+                GLib.timeout_add_seconds(ttl, lambda: Gdk.Display.get_default().get_clipboard().set("") or False)
+            self._toast(f"copied to clipboard." + (f" (clearing in {ttl}s)" if ttl else ""))
 
     def _tab_settings(self) -> Gtk.Widget:
         page = Adw.PreferencesPage()
 
-        g_sec = Adw.PreferencesGroup(title="paranoia settings")
-        row_al = Adw.ActionRow(title="afk lock timer", subtitle="how long before i lock you out")
+        g_sec = Adw.PreferencesGroup(title="security & storage")
+        row_al = Adw.ActionRow(title="auto-lock timeout", subtitle="inactivity duration before locking the vault (minutes)")
         self.spin_auto_lock = Gtk.SpinButton.new_with_range(1, 60, 1)
         self.spin_auto_lock.set_value(self.vault.DEFAULTS["auto_lock_mins"])
         self.spin_auto_lock.set_valign(Gtk.Align.CENTER)
@@ -941,23 +934,19 @@ class VaultForgeUI(Adw.Application):
         row_al.add_suffix(self.spin_auto_lock)
         g_sec.add(row_al)
 
-        self.row_vault_path = Adw.ActionRow(title="where the bodies are buried", subtitle=self.vault.state.get("vault_path", DEFAULT_VAULT))
-        btn_browse = Gtk.Button(icon_name="folder-open-symbolic", tooltip_text="move the stash", valign=Gtk.Align.CENTER, css_classes=["flat"])
+        self.row_vault_path = Adw.ActionRow(title="vault database path", subtitle=self.vault.state.get("vault_path", DEFAULT_VAULT))
+        btn_browse = Gtk.Button(icon_name="folder-open-symbolic", tooltip_text="choose vault location", valign=Gtk.Align.CENTER, css_classes=["flat"])
         btn_browse.connect("clicked", self._on_browse_path)
         self.row_vault_path.add_suffix(btn_browse)
         g_sec.add(self.row_vault_path)
 
-        row_nuke = Adw.ActionRow(title="nuke it from orbit", subtitle="press this to destroy everything forever")
-        btn_nuke = Gtk.Button(label="yeet everything", valign=Gtk.Align.CENTER, css_classes=["destructive-action", "pill"])
-        btn_nuke.connect("clicked", self._action_nuke)
-        row_nuke.add_suffix(btn_nuke)
-        g_sec.add(row_nuke)
-        row_paranoid = Adw.ActionRow(title="dead man's switch", subtitle="nuke vault after 3 wrong passwords")
+        row_paranoid = Adw.ActionRow(title="failed attempt lockout", subtitle="wipe vault from memory after 3 incorrect passwords")
         sw_paranoid = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.vault.state.get("paranoia_mode", False))
         sw_paranoid.connect("state-set", lambda _, st: self.vault.set("paranoia_mode", st) or False)
         row_paranoid.add_suffix(sw_paranoid)
         g_sec.add(row_paranoid)
-        row_clip = Adw.ActionRow(title="clipboard auto-nuke (seconds)", subtitle="0 to disable. self-destructs your clipboard.")
+
+        row_clip = Adw.ActionRow(title="clipboard auto-clear timeout (seconds)", subtitle="0 to disable auto-clearing sensitive copied values")
         spin_clip = Gtk.SpinButton.new_with_range(0, 60, 1)
         spin_clip.set_value(self.vault.state.get("clipboard_ttl", 0))
         spin_clip.set_valign(Gtk.Align.CENTER)
@@ -965,34 +954,32 @@ class VaultForgeUI(Adw.Application):
         row_clip.add_suffix(spin_clip)
         row_clip.add_prefix(Gtk.Image.new_from_icon_name("edit-clear-all-symbolic"))
         g_sec.add(row_clip)
-        
-        row_panic = Adw.ActionRow(title="PANIC BUTTON", subtitle="instantly locks and shreds the vault from memory")
-        btn_panic = Gtk.Button(label="NUKE NOW", valign=Gtk.Align.CENTER, css_classes=["destructive-action", "pill"])
-        btn_panic.connect("clicked", self._action_nuke)
-        row_panic.add_suffix(btn_panic)
-        row_panic.add_prefix(Gtk.Image.new_from_icon_name("system-shutdown-symbolic"))
-        g_sec.add(row_panic)
 
+        row_nuke = Adw.ActionRow(title="erase vault database", subtitle="permanently delete all stored vault records")
+        btn_nuke = Gtk.Button(label="erase vault", valign=Gtk.Align.CENTER, css_classes=["destructive-action", "pill"])
+        btn_nuke.connect("clicked", self._action_nuke)
+        row_nuke.add_suffix(btn_nuke)
+        g_sec.add(row_nuke)
 
         page.add(g_sec)
 
 
-        g_vibes = Adw.PreferencesGroup(title="aesthetics &amp; vibes")
+        g_vibes = Adw.PreferencesGroup(title="appearance")
         
-        row_theme = Adw.ComboRow(title="theme flavor", model=Gtk.StringList.new(["dark mode (based)", "light mode (flashbang)", "system default"]))
+        row_theme = Adw.ComboRow(title="color scheme", model=Gtk.StringList.new(["dark", "light", "system default"]))
         row_theme.set_selected(self.vault.state.get("ui_theme", 0))
         row_theme.connect("notify::selected", lambda o, _: self.vault.set("ui_theme", o.get_selected()) or self._apply_theme())
         row_theme.add_prefix(Gtk.Image.new_from_icon_name("format-text-color-symbolic"))
         g_vibes.add(row_theme)
 
-        row_font = Adw.ComboRow(title="hacker font", model=Gtk.StringList.new(["jetbrains mono", "fira code", "cascadia code", "generic monospace", "comic sans (unhinged)"]))
-        row_font.set_selected(self.vault.state.get("ui_font", 0))
+        row_font = Adw.ComboRow(title="monospace font", model=Gtk.StringList.new(["jetbrains mono", "fira code", "cascadia code", "system monospace"]))
+        row_font.set_selected(min(self.vault.state.get("ui_font", 0), 3))
         row_font.connect("notify::selected", lambda o, _: self.vault.set("ui_font", o.get_selected()) or self._apply_theme())
         row_font.add_prefix(Gtk.Image.new_from_icon_name("preferences-desktop-font-symbolic"))
         g_vibes.add(row_font)
 
         palette_names = [p[0] for p in PALETTES]
-        row_palette = Adw.ComboRow(title="curated colorways", model=Gtk.StringList.new(palette_names))
+        row_palette = Adw.ComboRow(title="accent palette", model=Gtk.StringList.new(palette_names))
         row_palette.set_selected(self.vault.state.get("palette_preset", 1) if self.vault else 1)
         def _on_palette_change(combo, _):
             idx = combo.get_selected()
@@ -1029,14 +1016,14 @@ class VaultForgeUI(Adw.Application):
         self.row_accent.add_suffix(self.btn_color_picker)
         g_vibes.add(self.row_accent)
 
-        row_autocopy = Adw.ActionRow(title="auto-yoink on roll", subtitle="instantly copy each generated key to clipboard")
+        row_autocopy = Adw.ActionRow(title="auto-copy", subtitle="copy newly generated items directly to clipboard")
         sw_autocopy = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.vault.state.get("auto_copy", False) if self.vault else False)
         sw_autocopy.connect("state-set", lambda _, st: self.vault.set("auto_copy", st) or False)
         row_autocopy.add_suffix(sw_autocopy)
         row_autocopy.add_prefix(Gtk.Image.new_from_icon_name("edit-copy-symbolic"))
         g_vibes.add(row_autocopy)
 
-        row_glow = Adw.ActionRow(title="neon glow intensity", subtitle="crank it up so it hurts")
+        row_glow = Adw.ActionRow(title="display glow", subtitle="shadow blur radius for key display")
         spin_glow = Gtk.SpinButton.new_with_range(0, 50, 1)
         spin_glow.set_value(self.vault.state.get("ui_glow", 8))
         spin_glow.set_valign(Gtk.Align.CENTER)
@@ -1044,7 +1031,7 @@ class VaultForgeUI(Adw.Application):
         row_glow.add_suffix(spin_glow)
         g_vibes.add(row_glow)
 
-        row_rad = Adw.ActionRow(title="border radius", subtitle="0px = edgy, 12px = standard, 24px = bubble")
+        row_rad = Adw.ActionRow(title="border radius", subtitle="rounding radius for buttons and panels (px)")
         spin_rad = Gtk.SpinButton.new_with_range(0, 40, 1)
         spin_rad.set_value(self.vault.state.get("ui_radius", 12))
         spin_rad.set_valign(Gtk.Align.CENTER)
@@ -1052,15 +1039,7 @@ class VaultForgeUI(Adw.Application):
         row_rad.add_suffix(spin_rad)
         g_vibes.add(row_rad)
 
-
-        row_rgb = Adw.ActionRow(title="rgb gamer mode", subtitle="epilepsy warning")
-        sw_rgb = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.vault.state.get("rgb_mode", False))
-        sw_rgb.connect("state-set", self._on_rgb_toggled)
-        row_rgb.add_suffix(sw_rgb)
-        row_rgb.add_prefix(Gtk.Image.new_from_icon_name("video-display-symbolic"))
-        g_vibes.add(row_rgb)
-
-        row_opacity = Adw.ActionRow(title="ghost mode (opacity)", subtitle="make the window transparent to hide from your boss")
+        row_opacity = Adw.ActionRow(title="window opacity", subtitle="window background transparency level")
         spin_op = Gtk.SpinButton.new_with_range(0.1, 1.0, 0.05)
         spin_op.set_value(self.vault.state.get("ui_opacity", 1.0))
         spin_op.set_valign(Gtk.Align.CENTER)
@@ -1069,28 +1048,15 @@ class VaultForgeUI(Adw.Application):
         row_opacity.add_prefix(Gtk.Image.new_from_icon_name("weather-clear-symbolic"))
         g_vibes.add(row_opacity)
 
-        row_drunk = Adw.ActionRow(title="drunk ui mode", subtitle="the layout jiggles uncontrollably")
-        sw_drunk = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.vault.state.get("drunk_mode", False))
-        sw_drunk.connect("state-set", self._on_drunk_toggled)
-        row_drunk.add_suffix(sw_drunk)
-        row_drunk.add_prefix(Gtk.Image.new_from_icon_name("face-sick-symbolic"))
-        g_vibes.add(row_drunk)
-
         page.add(g_vibes)
 
-        g_app = Adw.PreferencesGroup(title="eye candy")
-        row_ani = Adw.ActionRow(title="schizo matrix animation", subtitle="makes you feel like a hacker")
+        g_app = Adw.PreferencesGroup(title="behavior")
+        row_ani = Adw.ActionRow(title="character roll animation", subtitle="animate output characters on generation")
         self.sw_ani = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.vault.DEFAULTS["animations"])
         self.sw_ani.connect("state-set", lambda _, st: self.vault.set("animations", st) or False)
         row_ani.add_suffix(self.sw_ani)
         g_app.add(row_ani)
-        row_toxic = Adw.ActionRow(title="toxic mode", subtitle="the app actively disrespects you")
-        sw_toxic = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.vault.state.get("toxic_mode", False))
-        sw_toxic.connect("state-set", lambda _, st: self.vault.set("toxic_mode", st) or False)
-        row_toxic.add_suffix(sw_toxic)
-        row_toxic.add_prefix(Gtk.Image.new_from_icon_name("face-smirk-symbolic"))
-        g_app.add(row_toxic)
-        row_anim_speed = Adw.ActionRow(title="schizo animation speed", subtitle="lower is faster. breaks the matrix.")
+        row_anim_speed = Adw.ActionRow(title="animation speed", subtitle="tick interval (lower is faster)")
         spin_anim = Gtk.SpinButton.new_with_range(1, 50, 1)
         spin_anim.set_value(self.vault.state.get("anim_speed", 6))
         spin_anim.set_valign(Gtk.Align.CENTER)
@@ -1099,10 +1065,9 @@ class VaultForgeUI(Adw.Application):
         row_anim_speed.add_prefix(Gtk.Image.new_from_icon_name("preferences-system-time-symbolic"))
         g_app.add(row_anim_speed)
 
-
         page.add(g_app)
 
-        g_about = Adw.PreferencesGroup(title="the guts")
+        g_about = Adw.PreferencesGroup(title="about")
         g_about.add(Adw.ActionRow(title=APP_NAME, subtitle=f"v{APP_VERSION} · AES-256-GCM / PBKDF2-SHA256 (600k rounds)", activatable=False))
         page.add(g_about)
         return page
@@ -1118,15 +1083,14 @@ class VaultForgeUI(Adw.Application):
         if self._auto_lock_tmr:
             GLib.source_remove(self._auto_lock_tmr)
             self._auto_lock_tmr = None
-        self._toast("locked. safely hidden from the feds.")
+        self._toast("vault locked.")
 
     def _action_nuke(self, _btn) -> None:
-        # fixing this garbage layout with fire
         path = self.vault.state.get("vault_path", DEFAULT_VAULT)
         if os.path.exists(path):
             os.remove(path)
         self._action_lock(None)
-        self._toast("nuked. the feds will find nothing.")
+        self._toast("vault erased.")
 
     def _on_browse_path(self, _btn) -> None:
         dlg = Gtk.FileDialog(title="pick a datastore file")

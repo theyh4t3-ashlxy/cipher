@@ -24,9 +24,9 @@ def secure_wipe(data: Optional[bytearray]) -> None:
         for i in range(len(data)):
             data[i] = 0
 
-def wipe_string(s: str) -> None:
-    if s:
-        secure_wipe(bytearray(s.encode("utf-8")))
+def wipe_string(s: Any) -> None:
+    if isinstance(s, bytearray):
+        secure_wipe(s)
 
 def format_relative_time(ts: float) -> str:
     diff = max(0, int(time.time() - ts))
@@ -47,41 +47,44 @@ class VaultManager:
         "auto_copy": False, "palette_preset": 1, "bulk_count": 10,
     }
 
-    def __init__(self) -> None:
+    def __init__(self, vault_path: Optional[str] = None, config_path: Optional[str] = None) -> None:
         self.state: Dict[str, Any] = dict(self.DEFAULTS)
+        self.config_path = config_path or CONFIG_PATH
         self.records: List[Dict[str, Any]] = []
         self._master_pwd: Optional[bytearray] = None
         self._aesgcm: Optional[AESGCM] = None
         self._vault_salt: Optional[bytes] = None
         self.is_unlocked: bool = False
         self._load_config()
+        if vault_path:
+            self.state["vault_path"] = vault_path
 
     def _derive_key(self, password: bytes, salt: bytes) -> bytes:
         return hashlib.pbkdf2_hmac("sha256", password, salt, PBKDF2_ITERATIONS)
 
     def _load_config(self) -> None:
-        if not os.path.exists(CONFIG_PATH) or not self._master_pwd: return
+        if not os.path.exists(self.config_path):
+            return
         try:
-            with open(CONFIG_PATH, "rb") as fh: payload = fh.read()
-            if len(payload) < 28: return
-            plaintext = AESGCM(self._derive_key(bytes(self._master_pwd), payload[:16])).decrypt(payload[16:28], payload[28:], None)
-            self.state.update(json.loads(plaintext.decode()))
+            with open(self.config_path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, dict):
+                self.state.update(data)
         except Exception as exc:
-            logging.error(f"config decrypt error: {exc}")
+            logging.error(f"config load error: {exc}")
 
     def _save_config(self) -> None:
-        if not self._master_pwd: return
         try:
-            os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
-            salt, nonce = os.urandom(16), os.urandom(12)
-            ciphertext = AESGCM(self._derive_key(bytes(self._master_pwd), salt)).encrypt(nonce, json.dumps(self.state).encode(), None)
-            with tempfile.NamedTemporaryFile("wb", delete=False, dir=os.path.dirname(CONFIG_PATH)) as tf:
-                tf.write(salt + nonce + ciphertext)
-            os.replace(tf.name, CONFIG_PATH)
+            os.makedirs(os.path.dirname(self.config_path), exist_ok=True)
+            with tempfile.NamedTemporaryFile("w", delete=False, dir=os.path.dirname(self.config_path), encoding="utf-8") as tf:
+                json.dump(self.state, tf, indent=2)
+            os.replace(tf.name, self.config_path)
         except Exception as exc:
             logging.error(f"config save error: {exc}")
 
     def unlock(self, password: str) -> bool:
+        if not HAS_CRYPTO:
+            return False
         path = self.state["vault_path"]
         pwd_ba = bytearray(password.encode("utf-8"))
         self._master_pwd = pwd_ba
@@ -92,7 +95,6 @@ class VaultManager:
             self.records = []
             self.is_unlocked = True
             self._write_vault()
-            self._save_config()
             return True
 
         try:
@@ -103,7 +105,6 @@ class VaultManager:
             self.records = json.loads(aesgcm.decrypt(nonce, ciphertext, None).decode())
             self._vault_salt, self._aesgcm = salt, aesgcm
             self.is_unlocked = True
-            self._load_config()
             return True
         except (InvalidTag, ValueError):
             self.lock()
@@ -199,8 +200,7 @@ class VaultManager:
 
     def set(self, key: str, val: Any) -> None:
         self.state[key] = val
-        if self.is_unlocked:
-            self._save_config()
+        self._save_config()
 
 HAS_CRYPTO = 'AESGCM' in globals()
 CRYPTO_ERR = "" if HAS_CRYPTO else "python3-cryptography is missing"

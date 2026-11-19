@@ -55,6 +55,8 @@ def run_cli(args: argparse.Namespace) -> int:
     if args.len:
         state["pwd_len"] = args.len
         state["pin_len"] = args.len
+        state["pin_preset"] = 2
+        state["phrase_words"] = args.len
     if args.no_upper: state["pwd_u"] = False
     if args.no_lower: state["pwd_l"] = False
     if args.no_digits: state["pwd_d"] = False
@@ -75,3 +77,7 @@ def run_cli(args: argparse.Namespace) -> int:
             print(val)
 
     return 0
+
+if __name__ == "__main__":
+    parser = build_parser()
+    sys.exit(run_cli(parser.parse_args()))

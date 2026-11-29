@@ -16,5 +16,13 @@ class TestEngines(unittest.TestCase):
             self.assertTrue(len(type_name) > 0)
             self.assertIsInstance(entropy, (int, float))
 
+    def test_emoji_len_independent_from_pwd_len(self):
+        state = dict(crypto.VaultManager.DEFAULTS)
+        state["pwd_len"] = 32
+        state["emoji_len"] = 7
+        res, type_name, _ = engines.gen_emoji(state)
+        self.assertEqual(type_name, "Cursed Emoji")
+        self.assertEqual(len(res), 7)
+
 if __name__ == "__main__":
     unittest.main()

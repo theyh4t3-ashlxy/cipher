@@ -13,11 +13,11 @@ except ImportError:
     pass
 
 try:
-    from .constants import CONFIG_PATH, DEFAULT_VAULT, PBKDF2_ITERATIONS, ALPHA_B24, LOG_FILE
+    from .constants import CONFIG_PATH, DEFAULT_VAULT, PBKDF2_ITERATIONS, ALPHA_B24, configure_logging
 except (ImportError, ValueError):
-    from constants import CONFIG_PATH, DEFAULT_VAULT, PBKDF2_ITERATIONS, ALPHA_B24, LOG_FILE
+    from constants import CONFIG_PATH, DEFAULT_VAULT, PBKDF2_ITERATIONS, ALPHA_B24, configure_logging
 
-logging.basicConfig(filename=LOG_FILE, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+configure_logging()
 
 def secure_wipe(data: Optional[bytearray]) -> None:
     if data is not None:
@@ -42,8 +42,8 @@ class VaultManager:
         "phrase_words": 4, "phrase_sep": "-", "phrase_cap": True, "phrase_num": True,
         "pin_preset": 0, "pin_len": 6, "net_mode": 0, "uuid_mode": 0, "mask_fmt": "AAAA-####-@@@@",
         "ckb_charset": ALPHA_B24, "ckb_groups": 5, "ckb_size": 5, "ckb_sep": "-",
-        "b25_edition": 0, "b24_archetype": 0, "legacy_mode": 0,
-        "rgb_mode": False, "toxic_mode": False, "paranoia_mode": False, "ui_opacity": 1.0, "clipboard_ttl": 0, "anim_speed": 6, "drunk_mode": False, "ui_theme": 0, "ui_accent": "#ff2a5f", "ui_glow": 8, "ui_font": 0, "ui_radius": 12,
+        "b25_edition": 0, "b24_archetype": 0, "legacy_mode": 0, "emoji_len": 16,
+        "rgb_mode": False, "toxic_mode": False, "paranoia_mode": False, "ui_opacity": 1.0, "clipboard_ttl": 0, "anim_speed": 6, "drunk_mode": False, "ui_theme": 2, "ui_accent": "#ff2a5f", "ui_glow": 8, "ui_font": 0, "ui_radius": 12,
         "auto_copy": False, "palette_preset": 1, "bulk_count": 10,
     }
 
@@ -189,6 +189,13 @@ class VaultManager:
             self._write_vault()
             return True
         return False
+
+    def clear_records(self) -> int:
+        cleared = len(self.records)
+        if cleared > 0:
+            self.records = []
+            self._write_vault()
+        return cleared
 
     def lock(self) -> None:
         self._aesgcm = self._vault_salt = None

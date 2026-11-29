@@ -178,9 +178,9 @@ def gen_win95_retro(state: Dict[str, Any]) -> Tuple[str, str, float]:
 
 def gen_emoji(state: Dict[str, Any]) -> Tuple[str, str, float]:
     pool = "💀👽👾🤖🎃🤬🤡👺👹💩🔥🔪🩸💣🦠🪓🧿🔮"
-    length = max(4, min(64, state.get("pwd_len", 16)))
+    length = max(4, min(64, state.get("emoji_len", state.get("pwd_len", 16))))
     res = "".join(secrets.choice(pool) for _ in range(length))
-    return res, "Cursed Emoji", length * 2.0
+    return res, "Cursed Emoji", length * math.log2(len(pool))
 
 ENGINE_FUNCS: List[Callable[[Dict[str, Any]], Tuple[str, str, float]]] = [
     gen_password, gen_passphrase, gen_pin, gen_network, gen_uuid, gen_mask, gen_custom_key, gen_win_modern, gen_win_classic, gen_win95_retro, gen_emoji

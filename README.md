@@ -1,41 +1,46 @@
 # cipher
 
-a libadwaita password and credential generator with local encrypted vault storage.
+a gtk4/libadwaita password forge, product-key archaeology kit, and local encrypted stash.
 
-runs as either a gtk4/adwaita desktop app or a standalone terminal cli.
+hey did you hear about this libad..- (*pan!*)
+anyway, it generates keys offline, refuses to sync anything to anyone's cloud, and locks itself when you wander off.
 
-## features
+## what's inside
 
-- multiple generation modes: passwords, passphrases, pins, tokens, product keys, and custom masks.
-- local encrypted stash backed by aes-256-gcm with pbkdf2 key derivation.
-- headless cli interface for scripts or environments without a display server.
-- configurable clipboard auto-clear and auto-lock timeouts.
+- **eleven engines**: standard high-entropy passwords, multi-word passphrases, pins, networking junk (`mac`, `ipv6 ula`, `wpa2/3` hex, `wireguard`), `uuidv4` / api-shaped secrets, custom template masks, segmented block keys, base24/base25 modern & classic windows product keys, mod-7 windows 95 retail/oem fossils (still skipping `333`-`999` site IDs because 1995 microsoft deserves the accuracy), and an 18-emoji panic sequence when ascii stops feeling oppressive enough.
+- **local encrypted stash**: `aes-256-gcm` vault file on disk keyed via `pbkdf2-sha256` (`600,000` rounds), complete with search/tag/type filters, json import/export, idle auto-lock, clipboard auto-clear timers, and an optional 3-strike nuke toggle that deletes the database if you mistype your own magic word three times in a row.
+- **adaptive adwaita ui & headless cli**: follows system light/dark preferences cleanly in gtk4/libadwaita (`--gui` or default launch), or runs headless from the terminal when spinning up a window server feels like too much commitment.
 
 ## usage
 
+on nixos (or anywhere with `shell.nix`):
+
+```zsh
+nix-shell --run "python3 ."
+```
+
 ### cli
 
-```bash
-# generate a random 20-character password
-python3 -m keygen
+```zsh
+# default 20-character password with symbols
+python3 .
 
-# generate a 5-word passphrase
-python3 -m keygen -t passphrase -l 5
+# 5-word passphrase with entropy math
+python3 . -t passphrase -w 5 --entropy
 
-# generate 4 numeric pins with entropy stats
-python3 -m keygen -t pin -l 6 -n 4 --entropy
+# 4 numeric 6-digit pins
+python3 . -t pin -l 6 -n 4
+
+# retro mod-7 win95 keys, for educational nostalgia exclusively
+python3 . -t legacy -n 3
 ```
 
 ### gui
 
-requires gtk4 and libadwaita.
+requires `gtk4`, `libadwaita`, `pygobject3`, and `cryptography` (or `nix-shell`):
 
-```bash
-python3 -m keygen --gui
+```zsh
+python3 . --gui
 ```
 
-on nixos:
-
-```bash
-nix-shell --run "python3 -m keygen"
-```
+remember your master password. there is no forgot-password link because nobody wants an account recovery email server living inside `~/.local/share`.

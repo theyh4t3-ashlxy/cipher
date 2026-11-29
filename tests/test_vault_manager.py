@@ -30,5 +30,12 @@ class TestVaultManager(unittest.TestCase):
             self.assertTrue(res2)
             self.assertTrue(any(r["val"] == "testval" for r in v2.records))
 
+            self.assertEqual(v2.clear_records(), 1)
+            self.assertEqual(len(v2.records), 0)
+
+            v3 = crypto.VaultManager(vault_path=v_path, config_path=c_path)
+            self.assertTrue(v3.unlock("testpass123"))
+            self.assertEqual(len(v3.records), 0)
+
 if __name__ == "__main__":
     unittest.main()
